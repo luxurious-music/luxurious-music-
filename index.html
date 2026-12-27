@@ -1769,5 +1769,75 @@ function kirimPesan(chatId, text) {
 }
 
 </script>
+
+<!-- AUTO-UPDATE AI -->
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const audio = document.querySelector('audio');
+  if (!audio) return;
+
+  const appName = 'Luxurious Music Studio';
+  const nowPlayingInfo = {
+    title: 'Loading...',
+    artist: appName,
+    icon: '/favicon.ico',
+    actions: []
+  };
+
+  function updateMetadata() {
+    const title = audio.tagName === 'AUDIO' ? (audio.title || audio.getAttribute('data-title') || 'Unknown Title') : 'Unknown Title';
+    nowPlayingInfo.title = title;
+    nowPlayingInfo.icon = audio.poster || '/favicon.ico';
+    
+    // Update actions based on audio ready state
+    if (audio.readyState > 0) {
+      nowPlayingInfo.actions = [
+        { name: 'previoustrack', title: 'Previous Track' },
+        { name: 'pause', title: 'Pause' },
+        { name: 'play', title: 'Play' },
+        { name: 'nexttrack', title: 'Next Track' }
+      ];
+    } else {
+      nowPlayingInfo.actions = [
+        { name: 'play', title: 'Play' }
+      ];
+    }
+
+    if (navigator.mediaSession) {
+      navigator.mediaSession.setMetadata(nowPlayingInfo);
+      navigator.mediaSession.setActionHandler('play', () => audio.play());
+      navigator.mediaSession.setActionHandler('pause', () => audio.pause());
+      navigator.mediaSession.setActionHandler('previoustrack', () => {
+        const tracks = document.querySelectorAll('track, .track-item');
+        if (tracks.length > 0) {
+          const currentIndex = Array.from(tracks).findIndex(t => t.matches('.active')) || 0;
+          const prevIndex = (currentIndex - 1 + tracks.length) % tracks.length;
+          if (tracks[prevIndex]) {
+            tracks[prevIndex].click();
+          }
+        }
+      });
+      navigator.mediaSession.setActionHandler('nexttrack', () => {
+        const tracks = document.querySelectorAll('track, .track-item');
+        if (tracks.length > 0) {
+          const currentIndex = Array.from(tracks).findIndex(t => t.matches('.active')) || 0;
+          const nextIndex = (currentIndex + 1) % tracks.length;
+          if (tracks[nextIndex]) {
+            tracks[nextIndex].click();
+          }
+        }
+      });
+    }
+  }
+
+  // Update on state changes
+  ['play', 'pause', 'timeupdate', 'durationchange', 'ended'].forEach(event => {
+    audio.addEventListener(event, updateMetadata);
+  });
+
+  // Initial update
+  updateMetadata();
+});
+</script>
 </body>
 </html>
