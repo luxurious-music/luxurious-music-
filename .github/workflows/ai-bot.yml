@@ -1,6 +1,8 @@
 name: Telegram AI Developer Bot
 
 on:
+  repository_dispatch:
+    types: [telegram_command]
   schedule:
     - cron: '*/5 * * * *'
   workflow_dispatch:
@@ -27,6 +29,8 @@ jobs:
         env:
           TELEGRAM_TOKEN: \${{ secrets.TELEGRAM_TOKEN }}
           GEMINI_API_KEY: \${{ secrets.GEMINI_API_KEY }}
+          EVENT_CHAT_ID: \${{ github.event.client_payload.chat_id }}
+          EVENT_TEXT: \${{ github.event.client_payload.text }}
         run: |
           cat << 'EOF' > bot.py
           import os
@@ -35,36 +39,17 @@ jobs:
 
           TOKEN = os.environ["TELEGRAM_TOKEN"]
           GEMINI_KEY = os.environ["GEMINI_API_KEY"]
+          EVENT_CHAT_ID = os.environ.get("EVENT_CHAT_ID", "").strip()
+          EVENT_TEXT = os.environ.get("EVENT_TEXT", "").strip()
           STATE_FILE = "last_update.txt"
           HTML_FILE = "index.html"
 
-          last_id = 0
-          if os.path.exists(STATE_FILE):
-              with open(STATE_FILE, "r") as f:
-                  val = f.read().strip()
-                  if val.isdigit():
-                      last_id = int(val)
-
-          res = requests.get(f"https://telegram.org{TOKEN}/getUpdates?offset={last_id + 1}").json()
-
-          if not res.get("ok") or not res.get("result"):
-              print("Tidak ada pesan baru.")
-              exit(0)
-
           client = genai.Client(api_key=GEMINI_KEY)
 
-          for update in res["result"]:
-              last_id = update["update_id"]
-              msg = update.get("message", {})
-              chat_id = msg.get("chat", {}).get("id")
-              text = msg.get("text", "")
-
-              if not chat_id or not text:
-                  continue
-
+          def proses_perintah(chat_id, text):
               requests.post(f"https://telegram.org{TOKEN}/sendMessage", json={
                   "chat_id": chat_id,
-                  "text": f"⏳ Sedang memproses perintah: '{text}'..."
+                  "text": f"⚡ Menerima perintah: '{text}'\nSedang menganalisis & memperbarui kode..."
               })
 
               current_html = ""
@@ -72,13 +57,12 @@ jobs:
                   with open(HTML_FILE, "r", encoding="utf-8") as f:
                       current_html = f.read()
 
-              prompt = f"""Kamu adalah developer web ahli. Perbarui file index.html untuk aplikasi WebView Android berdasarkan perintah pengguna.
-          Perintah pengguna: {text}
+              prompt = f"""Kamu adalah asisten AI sekaligus developer web ahli untuk aplikasi WebView Android.
+          Pesan/Perintah pengguna: {text}
 
           Aturan:
-          1. Perbaiki bug, rapikan kode, atau tambahkan fitur sesuai permintaan.
-          2. Pastikan tampilan responsif dan optimal untuk layar HP (WebView Android).
-          3. Balas HANYA dengan kode HTML lengkap yang sudah diperbarui, tanpa markdown ```html di awal atau akhir.
+          1. Jika pengguna hanya menyapa, bertanya, atau mengobrol biasa (bukan meminta edit kode/fitur/perbaikan bug), balas langsung dengan jawaban yang ramah dan singkat diawali tulisan 'CHAT_ONLY:'.
+          2. Jika pengguna meminta memperbaiki bug, memeriksa kode, merapikan tampilan, atau menambah fitur pada aplikasi, perbarui kode index.html di bawah ini dan balas HANYA dengan kode HTML lengkap terbaru (tanpa markdown ```html).
 
           Kode index.html saat ini:
           {current_html}"""
@@ -88,27 +72,55 @@ jobs:
                       model="gemini-2.5-flash",
                       contents=prompt,
                   )
-                  new_html = response.text.strip()
-                  if new_html.startswith("```html"):
-                      new_html = new_html[7:]
-                  if new_html.endswith("```"):
-                      new_html = new_html[:-3]
+                  hasil = response.text.strip()
+
+                  if hasil.startswith("CHAT_ONLY:"):
+                      balasan = hasil.replace("CHAT_ONLY:", "", 1).strip()
+                      requests.post(f"https://telegram.org{TOKEN}/sendMessage", json={
+                          "chat_id": chat_id,
+                          "text": balasan
+                      })
+                      return
+
+                  if hasil.startswith("```html"):
+                      hasil = hasil[7:]
+                  if hasil.endswith("```"):
+                      hasil = hasil[:-3]
 
                   with open(HTML_FILE, "w", encoding="utf-8") as f:
-                      f.write(new_html.strip())
+                      f.write(hasil.strip())
 
                   requests.post(f"https://telegram.org{TOKEN}/sendMessage", json={
                       "chat_id": chat_id,
-                      "text": "✅ Selesai! Kode index.html sudah diperbarui. Tunggu ~1 menit lalu buka ulang APK Anda."
+                      "text": "✅ Selesai! Kode index.html berhasil diperbarui & diterbitkan. Tunggu ~30 detik lalu muat ulang APK Anda."
                   })
               except Exception as e:
                   requests.post(f"https://telegram.org{TOKEN}/sendMessage", json={
                       "chat_id": chat_id,
-                      "text": f"❌ Gagal memproses AI: {str(e)}"
+                      "text": f"❌ Terjadi kendala: {str(e)}"
                   })
 
-          with open(STATE_FILE, "w") as f:
-              f.write(str(last_id))
+          if EVENT_CHAT_ID and EVENT_TEXT:
+              proses_perintah(EVENT_CHAT_ID, EVENT_TEXT)
+          else:
+              last_id = 0
+              if os.path.exists(STATE_FILE):
+                  with open(STATE_FILE, "r") as f:
+                      val = f.read().strip()
+                      if val.isdigit():
+                          last_id = int(val)
+
+              res = requests.get(f"https://telegram.org{TOKEN}/getUpdates?offset={last_id + 1}").json()
+              if res.get("ok") and res.get("result"):
+                  for update in res["result"]:
+                      last_id = update["update_id"]
+                      msg = update.get("message", {})
+                      cid = msg.get("chat", {}).get("id")
+                      txt = msg.get("text", "")
+                      if cid and txt:
+                          proses_perintah(cid, txt)
+                  with open(STATE_FILE, "w") as f:
+                      f.write(str(last_id))
           EOF
           python bot.py
           rm -f bot.py
