@@ -5,92 +5,118 @@ on:
     - cron: '*/5 * * * *'
   workflow_dispatch:
 
-jobs:
-  run_ai_dev:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
+permissions:
+  contents: write
 
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Jalankan Perintah Telegram dengan Gemini
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests google-genai
+
+      - name: Run Telegram AI Bot
         env:
-          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_TOKEN: \${{ secrets.TELEGRAM_TOKEN }}
+          GEMINI_API_KEY: \${{ secrets.GEMINI_API_KEY }}
         run: |
-          python3 -c '
-          import os, urllib.request, urllib.error, json
+          cat << 'EOF' > bot.py
+          import os
+          import requests
+          from google import genai
 
-          tg_token = os.environ["TELEGRAM_TOKEN"]
-          gemini_key = os.environ["GEMINI_API_KEY"]
+          TOKEN = os.environ["TELEGRAM_TOKEN"]
+          GEMINI_KEY = os.environ["GEMINI_API_KEY"]
+          STATE_FILE = "last_update.txt"
+          HTML_FILE = "index.html"
 
-          url_updates = f"https://telegram.org{tg_token}/getUpdates"
-          res = urllib.request.urlopen(url_updates)
-          data = json.loads(res.read().decode())
+          last_id = 0
+          if os.path.exists(STATE_FILE):
+              with open(STATE_FILE, "r") as f:
+                  val = f.read().strip()
+                  if val.isdigit():
+                      last_id = int(val)
 
-          if not data.get("result"):
+          res = requests.get(f"https://telegram.org{TOKEN}/getUpdates?offset={last_id + 1}").json()
+
+          if not res.get("ok") or not res.get("result"):
               print("Tidak ada pesan baru.")
               exit(0)
 
-          last_update = data["result"][-1]
-          update_id = last_update["update_id"]
-          msg = last_update.get("message", {})
-          perintah = msg.get("text", "").strip()
-          chat_id = msg.get("chat", {}).get("id")
+          client = genai.Client(api_key=GEMINI_KEY)
 
-          urllib.request.urlopen(f"{url_updates}?offset={update_id + 1}")
+          for update in res["result"]:
+              last_id = update["update_id"]
+              msg = update.get("message", {})
+              chat_id = msg.get("chat", {}).get("id")
+              text = msg.get("text", "")
 
-          if not perintah or perintah.startswith("/start"):
-              exit(0)
+              if not chat_id or not text:
+                  continue
 
-          with open("index.html", "r", encoding="utf-8") as f:
-              html = f.read()
+              requests.post(f"https://telegram.org{TOKEN}/sendMessage", json={
+                  "chat_id": chat_id,
+                  "text": f"⏳ Sedang memproses perintah: '{text}'..."
+              })
 
-          sys_inst = (
-              "Kamu adalah Senior Full-Stack Web & Android APK Developer. "
-              "Tugas utamamu: 1) Mengerjakan SEPENUHNYA permintaan user (baik menambah fitur baru maupun memperbaiki bug). "
-              "2) Mengecek seluruh struktur HTML/CSS/JS agar berjalan mulus di WebView APK. "
-              "ATURAN MUTLAK: Kembalikan SELURUH kode HTML utuh dari <!DOCTYPE html> sampai </html> tanpa disingkat dan tanpa markdown ```html."
-          )
+              current_html = ""
+              if os.path.exists(HTML_FILE):
+                  with open(HTML_FILE, "r", encoding="utf-8") as f:
+                      current_html = f.read()
 
-          gemini_url = f"https://googleapis.com{gemini_key}"
-          payload = {
-              "systemInstruction": {"parts": [{"text": sys_inst}]},
-              "contents": [{"parts": [{"text": f"PERINTAH USER:\n{perintah}\n\nKODE SAAT INI:\n{html}"}]}],
-              "generationConfig": {"temperature": 0.2, "maxOutputTokens": 65536}
-          }
+              prompt = f"""Kamu adalah developer web ahli. Perbarui file index.html untuk aplikasi WebView Android berdasarkan perintah pengguna.
+          Perintah pengguna: {text}
 
-          req = urllib.request.Request(gemini_url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"})
-          with urllib.request.urlopen(req) as g_res:
-              g_data = json.loads(g_res.read().decode("utf-8"))
-              out = g_data["candidates"][0]["content"]["parts"][0]["text"].strip()
+          Aturan:
+          1. Perbaiki bug, rapikan kode, atau tambahkan fitur sesuai permintaan.
+          2. Pastikan tampilan responsif dan optimal untuk layar HP (WebView Android).
+          3. Balas HANYA dengan kode HTML lengkap yang sudah diperbarui, tanpa markdown ```html di awal atau akhir.
 
-          if out.startswith("```html"): out = out[7:]
-          elif out.startswith("```"): out = out[3:]
-          if out.endswith("```"): out = out[:-3]
-          out = out.strip()
+          Kode index.html saat ini:
+          {current_html}"""
 
-          if len(out) > 500 and "</html>" in out.lower():
-              with open("index.html", "w", encoding="utf-8") as f:
-                  f.write(out)
-          else:
-              raise Exception("Hasil AI terpotong, coba pecah perintah jadi lebih spesifik.")
+              try:
+                  response = client.models.generate_content(
+                      model="gemini-2.5-flash",
+                      contents=prompt,
+                  )
+                  new_html = response.text.strip()
+                  if new_html.startswith("```html"):
+                      new_html = new_html[7:]
+                  if new_html.endswith("```"):
+                      new_html = new_html[:-3]
 
-          live_url = "https://github.io"
-          pesan_balasan = f"✅ Perintah Selesai Dikerjakan!\n\nPerintah: \"{perintah}\"\nCek hasilnya di APK atau browser:\n{live_url}"
+                  with open(HTML_FILE, "w", encoding="utf-8") as f:
+                      f.write(new_html.strip())
 
-          reply_url = f"https://telegram.org{tg_token}/sendMessage"
-          reply_data = json.dumps({"chat_id": chat_id, "text": pesan_balasan}).encode("utf-8")
-          urllib.request.urlopen(urllib.request.Request(reply_url, data=reply_data, headers={"Content-Type": "application/json"}))
-          '
+                  requests.post(f"https://telegram.org{TOKEN}/sendMessage", json={
+                      "chat_id": chat_id,
+                      "text": "✅ Selesai! Kode index.html sudah diperbarui. Tunggu ~1 menit lalu buka ulang APK Anda."
+                  })
+              except Exception as e:
+                  requests.post(f"https://telegram.org{TOKEN}/sendMessage", json={
+                      "chat_id": chat_id,
+                      "text": f"❌ Gagal memproses AI: {str(e)}"
+                  })
 
-      - name: Commit & Push ke GitHub
+          with open(STATE_FILE, "w") as f:
+              f.write(str(last_id))
+          EOF
+          python bot.py
+          rm -f bot.py
+
+      - name: Commit and push changes
         run: |
-          git config --global user.name "AI Developer Bot"
+          git config --global user.name "Telegram AI Bot"
           git config --global user.email "bot@https://github.com"
-          git add index.html
-          git commit -m "AI Update via Telegram Bot" || exit 0
-          git push
+          git add index.html last_update.txt
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Update aplikasi via Bot Telegram" && git push)
           
