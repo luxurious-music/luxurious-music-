@@ -2063,5 +2063,146 @@ document.getElementById('modalOverlay').addEventListener('click
 Free limit reached: 1 reply every 45 seconds per network. Please wait 14 seconds or [get unlimited replies](https://enter.pollinations.ai/?ref=text), then try again.
 
 If you're using someone else's app, ask whoever runs it to switch to a Pollinations API key.
+
+<!-- AUTO-UPDATE AI -->
+<script>
+(() => {
+  const style = document.createElement('style');
+  style.textContent = `
+    #luxurious-report-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      z-index: 2147483647;
+      pointer-events: auto;
+      background: rgba(0,0,0,0.92);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+      color: #ffd700;
+      font-family: system-ui, sans-serif;
+      backdrop-filter: blur(8px);
+    }
+    #luxurious-report-overlay.hidden { display: none; }
+    #luxurious-report-container {
+      background: #1a1a1a;
+      border: 1px solid #b8860b;
+      border-radius: 12px;
+      width: 90%;
+      max-width: 420px;
+      max-height: 80vh;
+      overflow-y: auto;
+      pointer-events: auto;
+      z-index: 2147483648;
+    }
+    #luxurious-report-container h2 {
+      margin: 0 0 1rem;
+      padding-bottom: 0.8rem;
+      border-bottom: 1px solid #b8860b;
+      color: #ffd700;
+      font-size: 1.3rem;
+      text-align: center;
+    }
+    #luxurious-report-container p {
+      margin: 0.5rem 0;
+      color: #ccc;
+      font-size: 0.95rem;
+    }
+    #luxurious-report-input {
+      width: 100%;
+      padding: 0.85rem 1rem;
+      margin: 1rem 0;
+      background: #0d0d0d;
+      border: 1px solid #3a2f0a;
+      border-radius: 6px;
+      color: #ffd700;
+      font-size: 1rem;
+      box-sizing: border-box;
+    }
+    #luxurious-report-input:focus {
+      outline: none;
+      border-color: #b8860b;
+    }
+    #luxurious-report-btn {
+      width: 100%;
+      padding: 0.85rem;
+      margin-top: 0.5rem;
+      background: #b8860b;
+      color: #0a0a0a;
+      border: none;
+      border-radius: 6px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    #luxurious-report-btn:hover { background: #a0750a; }
+    #luxurious-report-close {
+      position: absolute;
+      top: 0.8rem; right: 1rem;
+      background: none;
+      border: none;
+      color: #888;
+      font-size: 1.2rem;
+      cursor: pointer;
+    }
+  `;
+  document.head.appendChild(style);
+
+  const overlay = document.createElement('div');
+  overlay.id = 'luxurious-report-overlay';
+  overlay.innerHTML = `
+    <button class="luxurious-report-close" aria-label="Tutup">&times;</button>
+    <div id="luxurious-report-container">
+      <h2>Lapor Bug / Request</h2>
+      <p>Silakan isi keluhan Anda di bawah ini.</p>
+      <input type="text" id="luxurious-report-input" placeholder="Tulis keluhan di sini...">
+      <button id="luxurious-report-btn">Kirim Laporan</button>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+
+  const openOverlay = () => {
+    overlay.classList.remove('hidden');
+    document.getElementById('luxurious-report-input').focus();
+  };
+
+  const closeOverlay = () => {
+    overlay.classList.add('hidden');
+  };
+
+  const sendReport = () => {
+    const input = document.getElementById('luxurious-report-input');
+    const teksInput = input.value.trim();
+    if (!teksInput) return;
+
+    fetch('https://google.com', {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sumber: "APK_LUXURIOUS", keluhan: teksInput })
+    })
+      .then(() => {
+        input.value = '';
+        closeOverlay();
+      })
+      .catch(() => closeOverlay());
+  };
+
+  // Tombol buka overlay bisa diklik dari mana pun
+  const btn = document.getElementById('luxurious-report-btn');
+  btn.addEventListener('click', sendReport);
+
+  document.querySelector('.luxurious-report-close').addEventListener('click', closeOverlay);
+
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closeOverlay();
+  });
+
+  // Bisa dipanggil dari konsole atau elemen lain: openOverlay();
+})();
+</script>
+</body>
 </body>
 </html>
