@@ -1,0 +1,1773 @@
+<!DOCTYPE html>
+<html lang="id" dir="ltr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<meta name="theme-color" content="#09090B" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Luxurious Music — Obsidian &amp; Gold Studio PWA</title>
+<style>
+  /* Core design tokens for Obsidian (#09090B) and Champagne Gold (#E2C08D) */
+  :root {
+    --bg: #09090B;
+    --card: rgba(255,255,255,0.045);
+    --card-border: rgba(255,255,255,0.09);
+    --gold: #E2C08D;
+    --gold-soft: rgba(226,192,141,0.16);
+    --gold-line: rgba(226,192,141,0.34);
+    --text: #F7F5F0;
+    --muted: #B5AFA2;
+    --dim: #7A756B;
+    --radius: 18px;
+    --nav-h: 68px;
+    --mini-h: 72px;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    min-height: 100%;
+    overflow-x: hidden;
+  }
+
+  body {
+    padding-bottom: calc(var(--nav-h) + var(--mini-h) + 28px);
+    background:
+      radial-gradient(ellipse 80% 42% at 50% -6%, rgba(226,192,141,0.13), transparent 70%),
+      radial-gradient(ellipse 65% 35% at 88% 14%, rgba(120,90,220,0.09), transparent 70%),
+      var(--bg);
+  }
+
+  /* Non-blocking top and bottom RGB LED glow bars */
+  .led-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    height: 2px;
+    z-index: 60;
+    pointer-events: none;
+    background: linear-gradient(90deg, #E2C08D, #ff5f9e, #67e8f9, #a78bfa, #E2C08D);
+    background-size: 260% 100%;
+    animation: ledFlow 8s linear infinite;
+    opacity: .75;
+  }
+  .led-top { top: 0; }
+  .led-bot { bottom: 0; }
+
+  @keyframes ledFlow {
+    0% { background-position: 0% 50%; }
+    100% { background-position: 260% 50%; }
+  }
+
+  /* 1.2s pure CSS splash screen that fades and disables interaction cleanly */
+  #splash-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: #09090B;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition: opacity .45s ease, visibility .45s ease;
+  }
+  #splash-screen.hide {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .splash-ring {
+    position: relative;
+    width: 104px;
+    height: 104px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+  }
+  .splash-ring::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    border-top-color: #E2C08D;
+    border-right-color: rgba(226,192,141,0.35);
+    animation: spinRing 1s linear infinite;
+    box-shadow: 0 0 28px rgba(226,192,141,0.22);
+  }
+
+  @keyframes spinRing {
+    to { transform: rotate(360deg); }
+  }
+
+  .splash-title {
+    font-size: 12px;
+    letter-spacing: .24em;
+    text-transform: uppercase;
+    color: var(--gold);
+    font-weight: 700;
+  }
+
+  /* Main app shell */
+  .app {
+    max-width: 520px;
+    margin: 0 auto;
+    padding: 14px 16px 20px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+  }
+
+  .crown-badge {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 25%, rgba(226,192,141,0.25), rgba(226,192,141,0.06));
+    border: 1px solid var(--gold-line);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    box-shadow: 0 0 18px rgba(226,192,141,0.18);
+  }
+
+  .brand-txt {
+    font-size: 11px;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--gold);
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 11px;
+    border-radius: 999px;
+    background: rgba(226,192,141,0.09);
+    border: 1px solid var(--gold-line);
+    font-size: 11px;
+    color: var(--gold);
+    white-space: nowrap;
+    max-width: 185px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--gold);
+    flex-shrink: 0;
+  }
+
+  /* Split hero area: ~60% left column, ~40% right seasonal cabin canvas */
+  .hero-split {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr;
+    gap: 10px;
+    align-items: stretch;
+    margin-bottom: 14px;
+    position: relative;
+  }
+
+  .hero-left {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    z-index: 2;
+  }
+
+  #greet-h1 {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(22px, 5.8vw, 27px);
+    font-weight: 700;
+    letter-spacing: -.01em;
+    line-height: 1.15;
+    white-space: nowrap;
+    color: #fff;
+  }
+
+  #greet-emoji {
+    display: inline-block;
+    font-size: .92em;
+    animation: floatEmoji 3.2s ease-in-out infinite;
+    transform-origin: center bottom;
+    pointer-events: none;
+  }
+
+  @keyframes floatEmoji {
+    0%, 100% { transform: translateY(0) rotate(-3deg); }
+    50% { transform: translateY(-4px) rotate(4deg); }
+  }
+
+  #vibe-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 11px;
+    border-radius: 14px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    font-size: 11px;
+    line-height: 1.38;
+    color: var(--muted);
+    transition: opacity .35s ease, transform .35s ease;
+    min-height: 46px;
+  }
+  #vibe-badge.fade {
+    opacity: .2;
+    transform: translateY(3px);
+  }
+
+  #vibe-emoji {
+    font-size: 14px;
+    flex-shrink: 0;
+    animation: floatEmoji 3.8s ease-in-out infinite;
+    pointer-events: none;
+  }
+
+  #date-txt {
+    font-size: 12px;
+    color: var(--text);
+    font-weight: 600;
+    margin-top: 1px;
+  }
+
+  #sub-txt {
+    font-size: 11px;
+    color: var(--dim);
+    line-height: 1.3;
+  }
+
+  .hero-right {
+    position: relative;
+    min-height: 142px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: flex-end;
+    overflow: hidden;
+    border-radius: 16px;
+  }
+
+  #atmo-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  #atmo-pill {
+    position: relative;
+    z-index: 3;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(9,9,11,0.62);
+    border: 1px solid rgba(255,255,255,0.14);
+    backdrop-filter: blur(8px);
+    color: var(--text);
+    font-size: 10.5px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  #atmo-pill .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--gold);
+  }
+
+  /* Glass cards */
+  .glass {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    backdrop-filter: blur(12px);
+    margin-bottom: 11px;
+  }
+
+  .weather-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .weather-ico {
+    width: 42px;
+    height: 42px;
+    border-radius: 14px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.09);
+    display: grid;
+    place-items: center;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+
+  .weather-meta {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .weather-title {
+    font-size: 10.5px;
+    letter-spacing: .12em;
+    color: var(--gold);
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .weather-main {
+    font-size: 14px;
+    font-weight: 700;
+    color: #fff;
+    margin: 2px 0;
+  }
+
+  .weather-sub {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.12);
+    background: rgba(255,255,255,0.05);
+    color: var(--text);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .wellness-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .well-btns {
+    display: flex;
+    gap: 7px;
+    flex-shrink: 0;
+  }
+
+  .btn-pill {
+    padding: 7px 13px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    border: 1px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.06);
+    color: var(--text);
+    cursor: pointer;
+  }
+  .btn-pill.gold {
+    background: var(--gold);
+    color: #16130E;
+    border-color: var(--gold);
+  }
+
+  /* Mood filter chips */
+  .mood-row {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    margin-bottom: 14px;
+    scrollbar-width: none;
+  }
+  .mood-row::-webkit-scrollbar { display: none; }
+
+  .chip {
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    border: 1px solid rgba(255,255,255,0.12);
+    background: rgba(255,255,255,0.04);
+    color: var(--muted);
+  }
+  .chip.active {
+    background: var(--gold);
+    color: #15120D;
+    border-color: var(--gold);
+  }
+
+  /* Section headers and album shelves */
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin: 14px 0 9px;
+  }
+
+  .sec-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #fff;
+  }
+
+  .sec-hint {
+    font-size: 11px;
+    color: var(--gold);
+  }
+
+  .quick-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 9px;
+  }
+
+  .quick-card {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 7px;
+    border-radius: 14px;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    cursor: pointer;
+    min-width: 0;
+    transition: border-color .2s;
+  }
+  .quick-card.playing {
+    border-color: var(--gold);
+    background: rgba(226,192,141,0.09);
+  }
+
+  .quick-card img {
+    width: 46px;
+    height: 46px;
+    border-radius: 10px;
+    object-fit: cover;
+    flex-shrink: 0;
+    background: #18181b;
+  }
+
+  .quick-meta { min-width: 0; }
+
+  .t-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .t-artist {
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 1px;
+  }
+
+  .viral-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 9px;
+  }
+
+  .viral-card {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    padding: 7px;
+    cursor: pointer;
+    min-width: 0;
+  }
+  .viral-card.playing { border-color: var(--gold); }
+
+  .viral-card img {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: 10px;
+    object-fit: cover;
+    background: #18181b;
+    display: block;
+    margin-bottom: 6px;
+  }
+
+  .badge-src {
+    display: inline-block;
+    font-size: 9.5px;
+    color: var(--gold);
+    border: 1px solid var(--gold-line);
+    border-radius: 999px;
+    padding: 1px 6px;
+    margin-top: 4px;
+  }
+
+  /* Tab views */
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .search-box {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 14px;
+    padding: 10px 13px;
+    margin-bottom: 12px;
+  }
+
+  .search-box input {
+    flex: 1;
+    background: none;
+    border: none;
+    outline: none;
+    color: #fff;
+    font-size: 13.5px;
+  }
+
+  .track-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .track-row {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 8px;
+    border-radius: 14px;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    cursor: pointer;
+  }
+
+  .track-row img {
+    width: 48px;
+    height: 48px;
+    border-radius: 10px;
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+
+  .track-row .meta {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .lyrics-box {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 18px;
+    padding: 18px 16px;
+    line-height: 1.9;
+    font-size: 14.5px;
+    color: var(--muted);
+    white-space: pre-line;
+    text-align: center;
+  }
+
+  .lang-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 4px;
+  }
+
+  /* Floating Mini Player */
+  #mini-player {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(var(--nav-h) + 8px);
+    width: calc(100% - 24px);
+    max-width: 496px;
+    height: var(--mini-h);
+    z-index: 40;
+    background: rgba(16,16,20,0.92);
+    border: 1px solid var(--gold-line);
+    border-radius: 18px;
+    padding: 8px 11px;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    backdrop-filter: blur(18px);
+    cursor: pointer;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.55);
+  }
+
+  #mini-cover {
+    width: 48px;
+    height: 48px;
+    border-radius: 11px;
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+
+  .mini-meta {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .mini-top {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .mini-play {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: none;
+    background: var(--gold);
+    color: #16130E;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  /* 4-tab bottom navigation bar */
+  #bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: var(--nav-h);
+    z-index: 45;
+    background: rgba(9,9,11,0.95);
+    border-top: 1px solid rgba(255,255,255,0.08);
+    backdrop-filter: blur(14px);
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .nav-btn {
+    background: none;
+    border: none;
+    color: var(--dim);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    font-size: 10.5px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 6px 14px;
+  }
+  .nav-btn.active { color: var(--gold); }
+
+  /* Full Player modal with RGB LED cover frame and real-time spectrum visualizer */
+  #full-player {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: linear-gradient(180deg, #161310 0%, #09090B 62%);
+    padding: 18px 20px 28px;
+    display: none;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow-y: auto;
+  }
+  #full-player.open { display: flex; }
+
+  .fp-art-wrap {
+    width: min(74vw, 290px);
+    aspect-ratio: 1 / 1;
+    margin: 12px auto;
+    border-radius: 26px;
+    padding: 4px;
+    background: linear-gradient(135deg, #E2C08D, #7c3aed, #06b6d4, #E2C08D);
+    background-size: 260% 260%;
+    animation: ledFlow 7s ease infinite;
+    box-shadow: 0 20px 44px rgba(0,0,0,0.6);
+  }
+  .fp-art-wrap img {
+    width: 100%;
+    height: 100%;
+    border-radius: 22px;
+    object-fit: cover;
+    display: block;
+  }
+
+  #spec-canvas {
+    width: 100%;
+    height: 48px;
+    display: block;
+    margin: 8px 0;
+    pointer-events: none;
+  }
+
+  .range-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .range-row input {
+    flex: 1;
+    accent-color: var(--gold);
+  }
+
+  .fp-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    margin: 12px 0;
+  }
+
+  .fp-main-btn {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    border: none;
+    background: var(--gold);
+    color: #16130E;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(226,192,141,0.3);
+  }
+
+  .toast {
+    position: fixed;
+    top: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(20,18,15,0.95);
+    border: 1px solid var(--gold-line);
+    color: var(--gold);
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 12px;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .25s;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<!-- Non-interactive RGB LED framing bars -->
+<div class="led-bar led-top"></div>
+<div class="led-bar led-bot"></div>
+
+<!-- 1.2s pure CSS splash screen -->
+<div id="splash-screen">
+  <div class="splash-ring">
+    <svg width="46" height="46" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M3 18L4.8 7.8L9.6 12.2L12 5L14.4 12.2L19.2 7.8L21 18H3Z" fill="#E2C08D" stroke="#F8E7C9" stroke-width="0.7" stroke-linejoin="round"/>
+      <rect x="4" y="19.2" width="16" height="1.8" rx="0.9" fill="#E2C08D"/>
+    </svg>
+  </div>
+  <div class="splash-title">Luxurious Music Studio</div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<main class="app">
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="crown-badge">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M3 18L4.8 7.8L9.6 12.2L12 5L14.4 12.2L19.2 7.8L21 18H3Z" fill="#E2C08D"/>
+          <rect x="4" y="19.2" width="16" height="1.8" rx="0.9" fill="#E2C08D"/>
+        </svg>
+      </div>
+      <span class="brand-txt">Luxurious Music Studio</span>
+    </div>
+    <button class="status-pill" id="open-player-pill" type="button">
+      <span class="status-dot"></span>
+      <span id="status-pill-txt">Siap Diputar</span>
+    </button>
+  </header>
+
+  <!-- HOME TAB -->
+  <section id="view-home" class="view active">
+    <div class="hero-split">
+      <div class="hero-left">
+        <h1 id="greet-h1">
+          <span id="greet-txt">Selamat Siang</span>
+          <span id="greet-emoji">😎</span>
+        </h1>
+        <div id="vibe-badge">
+          <span id="vibe-emoji">✨</span>
+          <span id="vibe-txt">Setiap langkah kecil tetap membawamu lebih dekat</span>
+        </div>
+        <div id="date-txt">Sabtu, 26 Desember 2026</div>
+        <div id="sub-txt">Obsidian &amp; Gold Studio PWA • Lounge &amp; Viral Stream</div>
+      </div>
+      <div class="hero-right">
+        <canvas id="atmo-canvas"></canvas>
+        <button id="atmo-pill" type="button" title="Ganti mode atmosfer">
+          <span class="dot"></span>
+          <span id="atmo-pill-txt">Otomatis</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Bogor Weather Card (Open-Meteo) -->
+    <div class="glass">
+      <div class="weather-row">
+        <div class="weather-ico" id="wx-ico">🌦️</div>
+        <div class="weather-meta">
+          <div class="weather-title" id="wx-title">Cuaca Bogor Hari Ini</div>
+          <div class="weather-main" id="wx-main">27°C · Memuat cuaca...</div>
+          <div class="weather-sub" id="wx-sub">Angin &amp; prediksi hujan sedang disinkronkan</div>
+        </div>
+        <button class="icon-btn" id="wx-refresh" title="Refresh Cuaca" type="button">↻</button>
+      </div>
+    </div>
+
+    <!-- Studio Wellness Card -->
+    <div class="glass">
+      <div class="wellness-row">
+        <div>
+          <div class="weather-title" id="well-title">Studio Wellness</div>
+          <div class="weather-sub" id="well-sub" style="margin-top:2px;">Pengingat makan &amp; hidrasi sesi studio</div>
+        </div>
+        <div class="well-btns">
+          <button class="btn-pill" id="well-sound" type="button">Bunyi</button>
+          <button class="btn-pill gold" id="well-done" type="button">Sudah</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mood Filter Chips -->
+    <div class="mood-row" id="mood-row"></div>
+
+    <!-- Pilihan Kilat (2-Column Grid) -->
+    <div class="sec-head">
+      <div class="sec-title" id="sec-quick">Pilihan Kilat</div>
+      <div class="sec-hint">Grid 2 Kolom</div>
+    </div>
+    <div class="quick-grid" id="quick-grid"></div>
+
+    <!-- Viral & Populer (3-Column Grid) -->
+    <div class="sec-head">
+      <div class="sec-title" id="sec-viral">Viral &amp; Populer</div>
+      <div class="sec-hint" id="viral-hint">iTunes &amp; Audius</div>
+    </div>
+    <div class="viral-grid" id="viral-grid"></div>
+  </section>
+
+  <!-- SEARCH TAB -->
+  <section id="view-search" class="view">
+    <div class="search-box">
+      <span>🔍</span>
+      <input id="search-input" type="search" placeholder="Cari lagu Indonesia, Barat, K-Pop, J-Pop..." />
+    </div>
+    <div id="search-status" class="weather-sub" style="margin-bottom:10px;">Ketik judul lagu atau artis (iTunes + Audius)</div>
+    <div class="track-list" id="search-results"></div>
+  </section>
+
+  <!-- LYRICS TAB -->
+  <section id="view-lyrics" class="view">
+    <div class="sec-head">
+      <div class="sec-title" id="lyr-title">Lirik &amp; Nuansa</div>
+      <div class="sec-hint" id="lyr-track">Velvet Champagne</div>
+    </div>
+    <div class="lyrics-box" id="lyrics-box"></div>
+  </section>
+
+  <!-- LIBRARY & SETTINGS TAB -->
+  <section id="view-library" class="view">
+    <div class="sec-head"><div class="sec-title" id="lib-lang-title">Bahasa Aplikasi</div></div>
+    <div class="glass">
+      <div class="lang-grid" id="lang-grid"></div>
+    </div>
+    <div class="sec-head"><div class="sec-title" id="lib-fav-title">Favorit Tersimpan</div></div>
+    <div class="track-list" id="fav-list"></div>
+  </section>
+</main>
+
+<!-- Floating Mini Player -->
+<div id="mini-player">
+  <img id="mini-cover" alt="cover" />
+  <div class="mini-meta">
+    <div class="mini-top">
+      <div class="t-name" id="mini-title">Velvet Champagne</div>
+      <span class="badge-src" id="mini-src">Studio</span>
+    </div>
+    <div class="t-artist" id="mini-artist">Arul &amp; Gold Lounge</div>
+  </div>
+  <button class="mini-play" id="mini-play-btn" type="button" aria-label="Play/Pause">▶</button>
+  <button class="icon-btn" id="mini-next-btn" type="button" aria-label="Next">⏭</button>
+</div>
+
+<!-- 4-Tab Bottom Navigation -->
+<nav id="bottom-nav">
+  <button class="nav-btn active" data-tab="home" type="button"><span>⌂</span><span id="nav-home">Beranda</span></button>
+  <button class="nav-btn" data-tab="search" type="button"><span>⌕</span><span id="nav-search">Cari</span></button>
+  <button class="nav-btn" data-tab="lyrics" type="button"><span>♫</span><span id="nav-lyrics">Lirik</span></button>
+  <button class="nav-btn" data-tab="library" type="button"><span>▣</span><span id="nav-library">Koleksi</span></button>
+</nav>
+
+<!-- Full Player Modal -->
+<div id="full-player">
+  <div style="display:flex;justify-content:space-between;align-items:center;">
+    <button class="icon-btn" id="fp-close" type="button" aria-label="Tutup">↓</button>
+    <span class="brand-txt">Now Playing</span>
+    <button class="icon-btn" id="fp-fav" type="button" aria-label="Favorit">♡</button>
+  </div>
+  <div class="fp-art-wrap">
+    <img id="fp-cover" alt="Full Cover" />
+  </div>
+  <div style="text-align:center;">
+    <div id="fp-title" style="font-size:20px;font-weight:700;color:#fff;">Velvet Champagne</div>
+    <div id="fp-artist" style="font-size:13px;color:var(--gold);margin-top:4px;">Arul &amp; Gold Lounge</div>
+  </div>
+  <canvas id="spec-canvas" width="360" height="48"></canvas>
+  <div class="range-row">
+    <span id="fp-cur">0:00</span>
+    <input id="fp-seek" type="range" min="0" max="100" value="0" />
+    <span id="fp-dur">0:30</span>
+  </div>
+  <div class="fp-controls">
+    <button class="icon-btn" id="fp-prev" type="button" aria-label="Sebelumnya">⏮</button>
+    <button class="fp-main-btn" id="fp-play" type="button" aria-label="Putar/Jeda">▶</button>
+    <button class="icon-btn" id="fp-next" type="button" aria-label="Berikutnya">⏭</button>
+  </div>
+  <div style="text-align:center;font-size:11px;color:var(--dim);" id="fp-source-note">Audio Engine: Web Audio Synth + Stream</div>
+</div>
+
+<audio id="audio-el" crossorigin="anonymous" playsinline></audio>
+
+<script>
+(() => {
+  /* Dismiss splash screen after 1200ms */
+  setTimeout(() => {
+    const sp = document.getElementById("splash-screen");
+    if (sp) sp.classList.add("hide");
+  }, 1200);
+
+  /* Localization table for 6 languages (id, en, ja, ko, ar RTL, es) */
+  const I18N = {
+    id: {
+      locale: "id-ID",
+      morning: "Selamat Pagi", afternoon: "Selamat Siang", evening: "Selamat Sore", night: "Selamat Malam",
+      quick: "Pilihan Kilat", viral: "Viral & Populer", wx: "Cuaca Bogor Hari Ini",
+      well: "Studio Wellness", wellSub: "Pengingat makan & hidrasi sesi studio",
+      sound: "Bunyi", done: "Sudah", nav: ["Beranda", "Cari", "Lirik", "Koleksi"],
+      moods: ["Semua Mood", "Viral", "Golden Chill", "Deep Focus"],
+      searchPh: "Cari lagu Indonesia, Barat, K-Pop, J-Pop...",
+      auto: "Otomatis", snow: "Salju", rain: "Hujan", gold: "Emas", sakura: "Sakura", stars: "Malam",
+      quotes: [
+        ["🌊", "Tenang seperti air, kuat seperti karang"],
+        ["🎼", "Nada indah lahir dari jeda yang sunyi"],
+        ["🧭", "Setiap langkah kecil tetap membawamu lebih dekat"],
+        ["✨", "Kamu luar biasa, teruslah bersinar hari ini!"],
+        ["👑", "Selera musikmu mencerminkan jiwa yang berkelas"],
+        ["💪", "Tetap semangat, versi terbaikmu sedang terbentuk"],
+        ["🤲", "Semoga harimu dipenuhi berkah, kesehatan & ketenangan"],
+        ["🌟", "Semoga segala urusanmu dimudahkan hari ini"]
+      ]
+    },
+    en: {
+      locale: "en-US",
+      morning: "Good Morning", afternoon: "Good Afternoon", evening: "Good Evening", night: "Good Night",
+      quick: "Quick Picks", viral: "Viral & Trending", wx: "Bogor Weather Today",
+      well: "Studio Wellness", wellSub: "Hydration & meal reminder for your session",
+      sound: "Chime", done: "Done", nav: ["Home", "Search", "Lyrics", "Library"],
+      moods: ["All Moods", "Viral", "Golden Chill", "Deep Focus"],
+      searchPh: "Search Pop, Indie, K-Pop, J-Pop, Remix...",
+      auto: "Auto", snow: "Snow", rain: "Rain", gold: "Gold", sakura: "Sakura", stars: "Night",
+      quotes: [
+        ["🌊", "Calm like water, steady like stone"],
+        ["🎼", "Beautiful melodies begin in quiet pauses"],
+        ["🧭", "Every small step moves you closer"],
+        ["✨", "You are doing great—keep shining today!"],
+        ["👑", "Your music taste reflects a refined soul"],
+        ["💪", "Stay strong, your best version is forming"],
+        ["🤲", "May your day bring peace, health & blessings"],
+        ["🌟", "Wishing you smooth progress in all you do"]
+      ]
+    },
+    ja: {
+      locale: "ja-JP",
+      morning: "おはようございます", afternoon: "こんにちは", evening: "こんばんは", night: "おやすみなさい",
+      quick: "クイック選曲", viral: "トレンド & バイラル", wx: "今日のボゴール天気",
+      well: "スタジオケア", wellSub: "水分補給と休憩のリマインダー",
+      sound: "チャイム", done: "完了", nav: ["ホーム", "検索", "歌詞", "ライブラリ"],
+      moods: ["すべて", "バイラル", "チル", "集中"],
+      searchPh: "J-Pop、洋楽、K-Popを検索...",
+      auto: "自動", snow: "雪", rain: "雨", gold: "金", sakura: "桜", stars: "夜空",
+      quotes: [
+        ["🌊", "水のように穏やかに、岩のように強く"],
+        ["🎼", "美しい旋律は静けさから生まれる"],
+        ["✨", "今日もあなたらしく輝いて"],
+        ["👑", "素敵な音楽センスですね"]
+      ]
+    },
+    ko: {
+      locale: "ko-KR",
+      morning: "좋은 아침이에요", afternoon: "좋은 오후예요", evening: "좋은 저녁이에요", night: "편안한 밤이에요",
+      quick: "빠른 선곡", viral: "인기 & 바이럴", wx: "오늘 보고르 날씨",
+      well: "스튜디오 웰니스", wellSub: "수분 보충 및 휴식 알림",
+      sound: "소리", done: "완료", nav: ["홈", "검색", "가사", "보관함"],
+      moods: ["전체", "바이럴", "칠", "집중"],
+      searchPh: "K-Pop, 팝, 인디 검색...",
+      auto: "자동", snow: "눈", rain: "비", gold: "골드", sakura: "벚꽃", stars: "밤",
+      quotes: [
+        ["🌊", "물처럼 잔잔하고 바위처럼 단단하게"],
+        ["✨", "오늘도 충분히 잘하고 있어요!"],
+        ["👑", "정말 세련된 음악 취향이에요"],
+        ["🌟", "모든 일이 순조롭게 풀리길 바라요"]
+      ]
+    },
+    ar: {
+      locale: "ar-SA",
+      morning: "صباح الخير", afternoon: "مساء الخير", evening: "مساء النور", night: "ليلة سعيدة",
+      quick: "اختيارات سريعة", viral: "الأكثر رواجاً", wx: "طقس بوغور اليوم",
+      well: "عافية الاستوديو", wellSub: "تذكير بالماء والاستراحة",
+      sound: "نغمة", done: "تم", nav: ["الرئيسية", "بحث", "كلمات", "المكتبة"],
+      moods: ["الكل", "رائج", "هادئ", "تركيز"],
+      searchPh: "ابحث عن أغنية أو فنان...",
+      auto: "تلقائي", snow: "ثلج", rain: "مطر", gold: "ذهبي", sakura: "ساكورا", stars: "ليل",
+      quotes: [
+        ["🌊", "كن هادئاً كالماء وقوياً كالصخر"],
+        ["🤲", "أتمنى لك يوماً مليئاً بالبركة والطمأنينة"],
+        ["✨", "ذوقك الموسيقي راقٍ ومميز"],
+        ["🌟", "كل خطوة صغيرة تقربك من هدفك"]
+      ]
+    },
+    es: {
+      locale: "es-ES",
+      morning: "Buenos días", afternoon: "Buenas tardes", evening: "Buenas tardes", night: "Buenas noches",
+      quick: "Selección rápida", viral: "Viral y Popular", wx: "Clima de Bogor hoy",
+      well: "Bienestar Studio", wellSub: "Recordatorio de hidratación y descanso",
+      sound: "Tono", done: "Listo", nav: ["Inicio", "Buscar", "Letras", "Colección"],
+      moods: ["Todo", "Viral", "Chill", "Enfoque"],
+      searchPh: "Buscar música Pop, Latina, K-Pop...",
+      auto: "Auto", snow: "Nieve", rain: "Lluvia", gold: "Oro", sakura: "Sakura", stars: "Noche",
+      quotes: [
+        ["🌊", "Calma como el agua, firme como la roca"],
+        ["✨", "¡Sigue brillando hoy, lo haces genial!"],
+        ["👑", "Tu gusto musical es muy elegante"],
+        ["🌟", "Que todo salga muy bien en tu día"]
+      ]
+    }
+  };
+
+  /* Build URI-encoded SVG vinyl cover artwork with safe text escaping */
+  function makeSvgCover(title, artist, c1, c2) {
+    const safeT = String(title || "Track").slice(0, 18).replace(/[<>&'"]/g, "");
+    const safeA = String(artist || "Studio").slice(0, 20).replace(/[<>&'"]/g, "");
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 240'>
+      <defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='${c1}'/><stop offset='100%' stop-color='${c2}'/></linearGradient></defs>
+      <rect width='240' height='240' rx='24' fill='url(#g)'/>
+      <circle cx='120' cy='108' r='64' fill='#0d0d10' fill-opacity='.88' stroke='#E2C08D' stroke-opacity='.5' stroke-width='2'/>
+      <circle cx='120' cy='108' r='44' fill='none' stroke='#fff' stroke-opacity='.14' stroke-width='1.2'/>
+      <circle cx='120' cy='108' r='22' fill='${c1}' stroke='#E2C08D' stroke-width='2'/>
+      <circle cx='120' cy='108' r='6' fill='#0d0d10'/>
+      <text x='120' y='198' text-anchor='middle' fill='#fff' font-family='sans-serif' font-size='15' font-weight='700'>${safeT}</text>
+      <text x='120' y='218' text-anchor='middle' fill='#E2C08D' font-family='sans-serif' font-size='11'>${safeA}</text>
+    </svg>`;
+    return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
+  }
+
+  /* Default curated tracks */
+  const STUDIO_TRACKS = [
+    { id: "st-1", title: "Velvet Champagne", artist: "Arul & Gold Lounge", mood: "Golden Chill", src: "Studio", freq: 220, cover: makeSvgCover("Velvet Champagne", "Arul & Gold", "#6B4F24", "#18120B"), lyrics: "Lampu kota redup di balik kaca,\nnada emas mengalun perlahan.\n\nTenangkan hati di jeda malam,\nsetiap langkah punya iramanya." },
+    { id: "st-2", title: "Midnight Crown Viral", artist: "Nadia Noir", mood: "Viral", src: "Studio", freq: 246.94, cover: makeSvgCover("Midnight Crown", "Nadia Noir", "#7A1F4B", "#140A12"), lyrics: "Di bawah bintang yang tak pernah padam,\nmelodi ini mengalir tanpa batas.\n\nBiarkan waktu berjalan pelan,\nnikmati momen terbaik hari ini." },
+    { id: "st-3", title: "Bogor Rain & Keys", artist: "Raka Terrace Trio", mood: "Deep Focus", src: "Studio", freq: 196, cover: makeSvgCover("Bogor Rain & Keys", "Raka Terrace", "#14533D", "#091A14"), lyrics: "Rintik hujan menyentuh jendela kayu,\npiano lembut menemani fokusmu.\n\nDalam tenang semua ide bermekaran." },
+    { id: "st-4", title: "Sapphire Penthouse", artist: "Damar & Synth Lab", mood: "Golden Chill", src: "Studio", freq: 261.63, cover: makeSvgCover("Sapphire Penthouse", "Damar Synth", "#17427A", "#091322"), lyrics: "Cahaya biru di langit senja,\nharmoni synth mengisi ruang studio." },
+    { id: "st-5", title: "Amethyst Silk Drift", artist: "Sora Moon", mood: "Deep Focus", src: "Studio", freq: 293.66, cover: makeSvgCover("Amethyst Silk", "Sora Moon", "#4C257A", "#120A1E"), lyrics: "Awan lembut melayang pelan,\nmenjaga pikiran tetap jernih." },
+    { id: "st-6", title: "Obsidian Horizon", artist: "Kira & Analog Room", mood: "Viral", src: "Studio", freq: 174.61, cover: makeSvgCover("Obsidian Horizon", "Kira Analog", "#705324", "#11100E"), lyrics: "Ujung cakrawala berwarna keemasan,\nperjalanan baru baru saja dimulai." }
+  ];
+
+  const state = {
+    lang: localStorage.getItem("lm_lang") || "id",
+    mood: 0,
+    atmoMode: "auto",
+    wxCode: 3,
+    catalog: [...STUDIO_TRACKS],
+    viral: [...STUDIO_TRACKS],
+    favs: JSON.parse(localStorage.getItem("lm_favs") || "[]"),
+    current: STUDIO_TRACKS[0],
+    playing: false,
+    apiCache: new Map()
+  };
+
+  const audio = document.getElementById("audio-el");
+  let actx = null, synthTimer = null, toastTimer = null;
+
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 2000);
+  }
+
+  /* Time-of-day greeting, single floating emoji, rotating quote, and date */
+  let greetEmojiIdx = 0, quoteIdx = 0;
+
+  function getTimeSlot() {
+    const h = new Date().getHours();
+    if (h >= 5 && h < 11) return { key: "morning", emojis: ["☀️", "☕"] };
+    if (h >= 11 && h < 15) return { key: "afternoon", emojis: ["😎", "🌤️"] };
+    if (h >= 15 && h < 18) return { key: "evening", emojis: ["🌇", "🍹"] };
+    return { key: "night", emojis: ["🌙", "✨"] };
+  }
+
+  function updateGreeting() {
+    const dict = I18N[state.lang] || I18N.id;
+    const slot = getTimeSlot();
+    document.getElementById("greet-txt").textContent = dict[slot.key];
+    document.getElementById("greet-emoji").textContent = slot.emojis[greetEmojiIdx % slot.emojis.length];
+    document.getElementById("date-txt").textContent = new Intl.DateTimeFormat(dict.locale, {
+      weekday: "long", day: "numeric", month: "long", year: "numeric"
+    }).format(new Date());
+  }
+
+  function rotateQuote() {
+    const dict = I18N[state.lang] || I18N.id;
+    const badge = document.getElementById("vibe-badge");
+    badge.classList.add("fade");
+    setTimeout(() => {
+      const [em, txt] = dict.quotes[quoteIdx % dict.quotes.length];
+      document.getElementById("vibe-emoji").textContent = em;
+      document.getElementById("vibe-txt").textContent = txt;
+      badge.classList.remove("fade");
+      quoteIdx++;
+    }, 260);
+  }
+
+  function applyI18n() {
+    const dict = I18N[state.lang] || I18N.id;
+    document.documentElement.lang = state.lang;
+    document.documentElement.dir = state.lang === "ar" ? "rtl" : "ltr";
+    document.getElementById("sec-quick").textContent = dict.quick;
+    document.getElementById("sec-viral").textContent = dict.viral;
+    document.getElementById("wx-title").textContent = dict.wx;
+    document.getElementById("well-title").textContent = dict.well;
+    document.getElementById("well-sub").textContent = dict.wellSub;
+    document.getElementById("well-sound").textContent = dict.sound;
+    document.getElementById("well-done").textContent = dict.done;
+    document.getElementById("search-input").placeholder = dict.searchPh;
+    ["nav-home", "nav-search", "nav-lyrics", "nav-library"].forEach((id, i) => {
+      document.getElementById(id).textContent = dict.nav[i];
+    });
+    updateGreeting();
+    renderMoods();
+    updateAtmoPill();
+  }
+
+  /* Open-Meteo Bogor Weather */
+  function windDir(deg) {
+    const dirs = ["Utara", "Timur Laut", "Timur", "Tenggara", "Selatan", "Barat Daya", "Barat", "Barat Laut"];
+    return dirs[Math.round(deg / 45) % 8];
+  }
+
+  function wxInfo(code) {
+    if (code >= 95) return ["⛈️", "Badai Petir"];
+    if (code >= 61) return ["🌧️", "Hujan"];
+    if (code >= 51) return ["🌦️", "Gerimis"];
+    if (code >= 1 && code <= 3) return ["⛅", "Berawan"];
+    return ["☀️", "Cerah"];
+  }
+
+  async function fetchWeather() {
+    try {
+      const r = await fetch("https://api.open-meteo.com/v1/forecast?latitude=-6.595&longitude=106.816&current=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m&hourly=precipitation_probability&forecast_days=1&timezone=Asia%2FJakarta");
+      const d = await r.json();
+      const c = d.current;
+      state.wxCode = c.weather_code;
+      const [ico, label] = wxInfo(c.weather_code);
+      const pop = d.hourly?.precipitation_probability?.[new Date().getHours()] ?? 0;
+      document.getElementById("wx-ico").textContent = ico;
+      document.getElementById("wx-main").textContent = `${Math.round(c.temperature_2m)}°C · ${label}`;
+      document.getElementById("wx-sub").textContent = `Angin ${Math.round(c.wind_speed_10m)} km/j · ${windDir(c.wind_direction_10m)} · Hujan ${pop}%`;
+      updateAtmoPill();
+    } catch {
+      document.getElementById("wx-main").textContent = "27°C · Berawan (Offline)";
+    }
+  }
+
+  /* Seasonal cabin atmosphere with automatic weather/clock resolution and manual cycling */
+  const ATMO_ORDER = ["auto", "snow", "rain", "gold", "sakura", "stars"];
+
+  function resolveAtmo() {
+    if (state.atmoMode !== "auto") return state.atmoMode;
+    if (state.wxCode >= 51) return "rain";
+    const h = new Date().getHours(), m = new Date().getMinutes();
+    if (h > 18 || (h === 18 && m >= 30) || h < 5) return "stars";
+    return "gold";
+  }
+
+  function updateAtmoPill() {
+    const dict = I18N[state.lang] || I18N.id;
+    const eff = resolveAtmo();
+    const txt = state.atmoMode === "auto" ? `${dict.auto} (${dict[eff]})` : dict[state.atmoMode];
+    document.getElementById("atmo-pill-txt").textContent = txt;
+  }
+
+  document.getElementById("atmo-pill").addEventListener("click", () => {
+    const i = ATMO_ORDER.indexOf(state.atmoMode);
+    state.atmoMode = ATMO_ORDER[(i + 1) % ATMO_ORDER.length];
+    updateAtmoPill();
+  });
+
+  const canvas = document.getElementById("atmo-canvas");
+  const ctx = canvas.getContext("2d");
+  const parts = Array.from({ length: 28 }, () => ({
+    x: Math.random(), y: Math.random(), s: 0.6 + Math.random() * 1.8, v: 0.25 + Math.random() * 0.7, p: Math.random() * 6.28
+  }));
+
+  function drawSeasonScene(ts) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = canvas.clientWidth || 150, h = canvas.clientHeight || 142;
+    if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    const mode = resolveAtmo();
+    const t = ts * 0.001;
+
+    /* Ground hill silhouette */
+    ctx.fillStyle = mode === "snow" ? "rgba(235,242,255,0.22)" : "rgba(226,192,141,0.11)";
+    ctx.beginPath();
+    ctx.moveTo(0, h - 22);
+    ctx.quadraticCurveTo(w * 0.5, h - 36, w, h - 20);
+    ctx.lineTo(w, h);
+    ctx.lineTo(0, h);
+    ctx.closePath();
+    ctx.fill();
+
+    /* Cabin with chimney smoke, pitched roof, and glowing window */
+    const cx = w * 0.62, cy = h - 26;
+    ctx.fillStyle = "#18181D";
+    ctx.fillRect(cx - 20, cy - 22, 40, 22);
+    ctx.fillRect(cx + 9, cy - 39, 5, 13);
+    for (let i = 0; i < 3; i++) {
+      const st = (t * 0.45 + i * 0.33) % 1;
+      ctx.fillStyle = `rgba(255,255,255,${(1 - st) * 0.22})`;
+      ctx.beginPath();
+      ctx.arc(cx + 12 + Math.sin(t + i) * 4, cy - 42 - st * 22, 2.5 + st * 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.moveTo(cx - 26, cy - 22);
+    ctx.lineTo(cx, cy - 42);
+    ctx.lineTo(cx + 26, cy - 22);
+    ctx.closePath();
+    ctx.fillStyle = mode === "snow" ? "#E8EEF7" : "#25221E";
+    ctx.fill();
+
+    const glow = 0.78 + Math.sin(t * 2.1) * 0.14;
+    ctx.fillStyle = `rgba(245,198,118,${glow})`;
+    ctx.fillRect(cx - 7, cy - 15, 14, 11);
+
+    /* Minimalist human silhouette with subtle sway and rain umbrella */
+    const hx = cx - 34, hy = cy + 1;
+    const sway = Math.sin(t * 1.4) * 1.1;
+    ctx.fillStyle = "#E2C08D";
+    ctx.globalAlpha = 0.85;
+    ctx.beginPath();
+    ctx.arc(hx + sway * 0.6, hy - 18, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#E2C08D";
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(hx + sway * 0.5, hy - 15);
+    ctx.lineTo(hx, hy - 6);
+    ctx.moveTo(hx, hy - 6); ctx.lineTo(hx - 2.2, hy);
+    ctx.moveTo(hx, hy - 6); ctx.lineTo(hx + 2.2, hy);
+    ctx.stroke();
+    if (mode === "rain") {
+      ctx.beginPath();
+      ctx.moveTo(hx + 1, hy - 12); ctx.lineTo(hx + 1, hy - 25);
+      ctx.stroke();
+      ctx.fillStyle = "rgba(226,192,141,0.9)";
+      ctx.beginPath();
+      ctx.arc(hx + 1, hy - 23, 8.5, Math.PI, 0);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    /* Seasonal particles */
+    for (const p of parts) {
+      if (mode === "rain") {
+        p.y = (p.y + 0.024 * p.v) % 1;
+        p.x = (p.x - 0.004 * p.v + 1) % 1;
+        ctx.strokeStyle = "rgba(180,215,255,0.45)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(p.x * w, p.y * h);
+        ctx.lineTo(p.x * w - 2.5, p.y * h + 8);
+        ctx.stroke();
+      } else if (mode === "snow") {
+        p.y = (p.y + 0.004 * p.v) % 1;
+        p.x = (p.x + Math.sin(t + p.p) * 0.0008 + 1) % 1;
+        ctx.fillStyle = "rgba(255,255,255,0.75)";
+        ctx.beginPath(); ctx.arc(p.x * w, p.y * h, p.s * 1.15, 0, Math.PI * 2); ctx.fill();
+      } else if (mode === "gold") {
+        p.y = (p.y - 0.0022 * p.v + 1) % 1;
+        p.x = (p.x + Math.sin(t * 0.8 + p.p) * 0.0008 + 1) % 1;
+        ctx.fillStyle = "rgba(226,192,141,0.68)";
+        ctx.beginPath(); ctx.arc(p.x * w, p.y * h, p.s * 1.1, 0, Math.PI * 2); ctx.fill();
+      } else if (mode === "sakura") {
+        p.y = (p.y + 0.0038 * p.v) % 1;
+        p.x = (p.x + Math.sin(t + p.p) * 0.0014 + 1) % 1;
+        ctx.fillStyle = "rgba(249,168,212,0.75)";
+        ctx.beginPath(); ctx.ellipse(p.x * w, p.y * h, p.s * 1.8, p.s, t + p.p, 0, Math.PI * 2); ctx.fill();
+      } else {
+        const tw = 0.25 + 0.75 * Math.abs(Math.sin(t * 1.8 + p.p));
+        ctx.fillStyle = `rgba(255,244,214,${tw})`;
+        ctx.beginPath(); ctx.arc(p.x * w, p.y * (h * 0.65), p.s * 0.9, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    requestAnimationFrame(drawSeasonScene);
+  }
+  requestAnimationFrame(drawSeasonScene);
+
+  /* Audio playback with Web Audio lounge synth fallback */
+  function stopSynth() {
+    clearInterval(synthTimer);
+    synthTimer = null;
+  }
+
+  function startSynth(baseFreq = 220) {
+    stopSynth();
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === "suspended") actx.resume();
+    const playChord = () => {
+      if (!state.playing) return;
+      [1, 1.25, 1.5, 1.875].forEach((mul, i) => {
+        const osc = actx.createOscillator(), g = actx.createGain();
+        osc.type = i % 2 === 0 ? "sine" : "triangle";
+        osc.frequency.value = baseFreq * mul;
+        g.gain.setValueAtTime(0.0001, actx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.032, actx.currentTime + 0.25);
+        g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + 2.4);
+        osc.connect(g);
+        g.connect(actx.destination);
+        osc.start();
+        osc.stop(actx.currentTime + 2.5);
+      });
+    };
+    playChord();
+    synthTimer = setInterval(playChord, 2600);
+  }
+
+  function playTrack(track) {
+    state.current = track;
+    state.playing = true;
+    stopSynth();
+    if (track.audioUrl) {
+      audio.src = track.audioUrl;
+      audio.play().catch(() => startSynth(track.freq || 220));
+    } else {
+      audio.pause();
+      startSynth(track.freq || 220);
+    }
+    syncPlayerUI();
+    renderShelves();
+  }
+
+  function togglePlay() {
+    state.playing = !state.playing;
+    if (state.playing) {
+      if (state.current.audioUrl) audio.play().catch(() => startSynth(state.current.freq || 220));
+      else startSynth(state.current.freq || 220);
+    } else {
+      audio.pause();
+      stopSynth();
+    }
+    syncPlayerUI();
+  }
+
+  function playNext(step = 1) {
+    const list = state.viral.length ? state.viral : state.catalog;
+    const idx = list.findIndex(t => t.id === state.current.id);
+    const next = list[(idx + step + list.length) % list.length] || STUDIO_TRACKS[0];
+    playTrack(next);
+  }
+
+  function syncPlayerUI() {
+    const t = state.current;
+    const fallback = makeSvgCover(t.title, t.artist, "#6B4F24", "#18120B");
+    document.getElementById("mini-cover").src = t.cover || fallback;
+    document.getElementById("mini-cover").onerror = e => { e.target.src = fallback; };
+    document.getElementById("fp-cover").src = t.cover || fallback;
+    document.getElementById("fp-cover").onerror = e => { e.target.src = fallback; };
+    document.getElementById("mini-title").textContent = t.title;
+    document.getElementById("mini-artist").textContent = t.artist;
+    document.getElementById("mini-src").textContent = t.src || "Studio";
+    document.getElementById("fp-title").textContent = t.title;
+    document.getElementById("fp-artist").textContent = t.artist;
+    document.getElementById("status-pill-txt").textContent = `${state.playing ? "Memutar" : "Siap"} · ${t.title}`;
+    document.getElementById("mini-play-btn").textContent = state.playing ? "❚❚" : "▶";
+    document.getElementById("fp-play").textContent = state.playing ? "❚❚" : "▶";
+    document.getElementById("lyr-track").textContent = t.title;
+    document.getElementById("lyrics-box").textContent = t.lyrics || `🎵 ${t.title} — ${t.artist}\n\nNikmati nuansa studio & irama pilihan Anda.\nSumber: ${t.src || "Luxurious Studio"}`;
+    const isFav = state.favs.some(f => f.id === t.id);
+    document.getElementById("fp-fav").textContent = isFav ? "♥" : "♡";
+  }
+
+  /* Real-time spectrum bars in Full Player */
+  const spec = document.getElementById("spec-canvas");
+  const sctx = spec.getContext("2d");
+  function drawSpec(ts) {
+    sctx.clearRect(0, 0, spec.width, spec.height);
+    const bars = 28, bw = spec.width / bars;
+    for (let i = 0; i < bars; i++) {
+      const h = state.playing ? 8 + Math.abs(Math.sin(ts * 0.005 + i * 0.45)) * 32 : 5;
+      sctx.fillStyle = i % 2 === 0 ? "#E2C08D" : "rgba(226,192,141,0.45)";
+      sctx.fillRect(i * bw + 2, spec.height - h, bw - 4, h);
+    }
+    requestAnimationFrame(drawSpec);
+  }
+  requestAnimationFrame(drawSpec);
+
+  /* Render Moods, Shelves, Favorites & Language selector */
+  function renderMoods() {
+    const dict = I18N[state.lang] || I18N.id;
+    const row = document.getElementById("mood-row");
+    row.innerHTML = dict.moods.map((m, i) => `<button class="chip ${i === state.mood ? "active" : ""}" data-mood="${i}" type="button">${m}</button>`).join("");
+    row.querySelectorAll(".chip").forEach(btn => {
+      btn.onclick = () => {
+        state.mood = Number(btn.dataset.mood);
+        renderMoods();
+        renderShelves();
+      };
+    });
+  }
+
+  function renderShelves() {
+    const moodKey = ["All", "Viral", "Golden Chill", "Deep Focus"][state.mood];
+    const quickList = (moodKey === "All" ? STUDIO_TRACKS : STUDIO_TRACKS.filter(t => t.mood === moodKey));
+    const qGrid = document.getElementById("quick-grid");
+    qGrid.innerHTML = "";
+    (quickList.length ? quickList : STUDIO_TRACKS).forEach(t => {
+      const el = document.createElement("div");
+      el.className = `quick-card ${state.current.id === t.id ? "playing" : ""}`;
+      el.innerHTML = `<img src="${t.cover}" alt="" /><div class="quick-meta"><div class="t-name">${t.title}</div><div class="t-artist">${t.artist}</div></div>`;
+      el.querySelector("img").onerror = e => { e.target.src = makeSvgCover(t.title, t.artist, "#6B4F24", "#18120B"); };
+      el.onclick = () => playTrack(t);
+      qGrid.appendChild(el);
+    });
+
+    const vGrid = document.getElementById("viral-grid");
+    vGrid.innerHTML = "";
+    state.viral.slice(0, 12).forEach(t => {
+      const el = document.createElement("div");
+      el.className = `viral-card ${state.current.id === t.id ? "playing" : ""}`;
+      el.innerHTML = `<img src="${t.cover}" alt="" /><div class="t-name">${t.title}</div><div class="t-artist">${t.artist}</div><span class="badge-src">${t.src || "Stream"}</span>`;
+      el.querySelector("img").onerror = e => { e.target.src = makeSvgCover(t.title, t.artist, "#17427A", "#091322"); };
+      el.onclick = () => playTrack(t);
+      vGrid.appendChild(el);
+    });
+  }
+
+  function renderFavs() {
+    const box = document.getElementById("fav-list");
+    if (!state.favs.length) {
+      box.innerHTML = `<div class="weather-sub">Belum ada lagu favorit. Ketuk ♡ di pemutar penuh.</div>`;
+      return;
+    }
+    box.innerHTML = "";
+    state.favs.forEach(t => {
+      const row = document.createElement("div");
+      row.className = "track-row";
+      row.innerHTML = `<img src="${t.cover}" alt="" /><div class="meta"><div class="t-name">${t.title}</div><div class="t-artist">${t.artist}</div></div><span class="badge-src">${t.src || "Studio"}</span>`;
+      row.querySelector("img").onerror = e => { e.target.src = makeSvgCover(t.title, t.artist, "#6B4F24", "#18120B"); };
+      row.onclick = () => playTrack(t);
+      box.appendChild(row);
+    });
+  }
+
+  function renderLangGrid() {
+    const langs = [["id", "Indonesia"], ["en", "English"], ["ja", "日本語"], ["ko", "한국어"], ["ar", "العربية"], ["es", "Español"]];
+    const g = document.getElementById("lang-grid");
+    g.innerHTML = langs.map(([c, label]) => `<button class="chip ${state.lang === c ? "active" : ""}" data-lang="${c}" type="button">${label}</button>`).join("");
+    g.querySelectorAll(".chip").forEach(btn => {
+      btn.onclick = () => {
+        state.lang = btn.dataset.lang;
+        localStorage.setItem("lm_lang", state.lang);
+        applyI18n();
+        renderLangGrid();
+      };
+    });
+  }
+
+  /* Zero-key iTunes Top Songs RSS + Audius Trending */
+  async function loadLiveViral() {
+    try {
+      const [itRes, auRes] = await Promise.allSettled([
+        fetch("https://itunes.apple.com/id/rss/topsongs/limit=12/json").then(r => r.json()),
+        fetch("https://discoveryprovider.audius.co/v1/tracks/trending?time=week&limit=10&app_name=LuxuriousMusicStudio").then(r => r.json())
+      ]);
+      const merged = [];
+      if (itRes.status === "fulfilled") {
+        const entries = itRes.value?.feed?.entry || [];
+        entries.slice(0, 6).forEach((e, i) => {
+          const title = e["im:name"]?.label || "Top Song";
+          const artist = e["im:artist"]?.label || "Artist";
+          const rawImg = e["im:image"]?.[2]?.label || "";
+          const cover = rawImg ? rawImg.replace("170x170", "300x300") : makeSvgCover(title, artist, "#6B4F24", "#18120B");
+          const prev = Array.isArray(e.link) ? e.link.find(l => l.attributes?.type === "audio/x-m4a")?.attributes?.href : "";
+          merged.push({ id: `it-${i}`, title, artist, cover, audioUrl: prev || "", src: "iTunes", freq: 220 + i * 10 });
+        });
+      }
+      if (auRes.status === "fulfilled") {
+        const data = auRes.value?.data || [];
+        data.slice(0, 6).forEach(t => {
+          merged.push({
+            id: `au-${t.id}`,
+            title: t.title || "Audius Track",
+            artist: t.user?.name || "Artist",
+            cover: t.artwork?.["480x480"] || t.artwork?.["150x150"] || makeSvgCover(t.title, t.user?.name, "#17427A", "#091322"),
+            audioUrl: `https://discoveryprovider.audius.co/v1/tracks/${t.id}/stream?app_name=LuxuriousMusicStudio`,
+            src: "Audius",
+            freq: 240
+          });
+        });
+      }
+      if (merged.length) {
+        state.viral = merged;
+        renderShelves();
+      }
+    } catch { /* retain curated studio tracks */ }
+  }
+
+  /* Debounced (300ms) cached search across iTunes + Audius */
+  let searchTimer = null;
+  async function runSearch(q) {
+    const status = document.getElementById("search-status");
+    const box = document.getElementById("search-results");
+    if (!q) {
+      status.textContent = "Ketik judul lagu atau artis (iTunes + Audius)";
+      box.innerHTML = "";
+      return;
+    }
+    if (state.apiCache.has(q)) {
+      renderSearchResults(state.apiCache.get(q), q);
+      return;
+    }
+    status.textContent = `Mencari "${q}"...`;
+    try {
+      const [itRes, auRes] = await Promise.allSettled([
+        fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&limit=12`).then(r => r.json()),
+        fetch(`https://discoveryprovider.audius.co/v1/tracks/search?query=${encodeURIComponent(q)}&app_name=LuxuriousMusicStudio`).then(r => r.json())
+      ]);
+      const items = [];
+      if (itRes.status === "fulfilled") {
+        (itRes.value?.results || []).forEach(r => {
+          items.push({
+            id: `its-${r.trackId}`, title: r.trackName, artist: r.artistName,
+            cover: (r.artworkUrl100 || "").replace("100x100", "300x300") || makeSvgCover(r.trackName, r.artistName, "#6B4F24", "#18120B"),
+            audioUrl: r.previewUrl || "", src: "iTunes"
+          });
+        });
+      }
+      if (auRes.status === "fulfilled") {
+        (auRes.value?.data || []).slice(0, 6).forEach(t => {
+          items.push({
+            id: `aus-${t.id}`, title: t.title, artist: t.user?.name || "Artist",
+            cover: t.artwork?.["480x480"] || t.artwork?.["150x150"] || makeSvgCover(t.title, t.user?.name, "#17427A", "#091322"),
+            audioUrl: `https://discoveryprovider.audius.co/v1/tracks/${t.id}/stream?app_name=LuxuriousMusicStudio`,
+            src: "Audius"
+          });
+        });
+      }
+      state.apiCache.set(q, items);
+      renderSearchResults(items, q);
+    } catch {
+      status.textContent = "Gagal memuat hasil pencarian.";
+    }
+  }
+
+  function renderSearchResults(items, q) {
+    document.getElementById("search-status").textContent = `${items.length} hasil untuk "${q}"`;
+    const box = document.getElementById("search-results");
+    box.innerHTML = "";
+    items.forEach(t => {
+      const row = document.createElement("div");
+      row.className = "track-row";
+      row.innerHTML = `<img src="${t.cover}" alt="" /><div class="meta"><div class="t-name">${t.title}</div><div class="t-artist">${t.artist}</div></div><span class="badge-src">${t.src}</span>`;
+      row.querySelector("img").onerror = e => { e.target.src = makeSvgCover(t.title, t.artist, "#6B4F24", "#18120B"); };
+      row.onclick = () => playTrack(t);
+      box.appendChild(row);
+    });
+  }
+
+  document.getElementById("search-input").addEventListener("input", e => {
+    clearTimeout(searchTimer);
+    const val = e.target.value.trim();
+    searchTimer = setTimeout(() => runSearch(val), 300);
+  });
+
+  /* UI controls */
+  document.getElementById("wx-refresh").onclick = () => { fetchWeather(); showToast("Cuaca Bogor diperbarui"); };
+  document.getElementById("well-sound").onclick = () => { startSynth(523.25); setTimeout(stopSynth, 550); showToast("Bunyi pengingat studio"); };
+  document.getElementById("well-done").onclick = () => showToast("Mantap! Tetap terhidrasi");
+  document.getElementById("mini-play-btn").onclick = e => { e.stopPropagation(); togglePlay(); };
+  document.getElementById("mini-next-btn").onclick = e => { e.stopPropagation(); playNext(1); };
+  document.getElementById("mini-player").onclick = () => document.getElementById("full-player").classList.add("open");
+  document.getElementById("open-player-pill").onclick = () => document.getElementById("full-player").classList.add("open");
+  document.getElementById("fp-close").onclick = () => document.getElementById("full-player").classList.remove("open");
+  document.getElementById("fp-play").onclick = togglePlay;
+  document.getElementById("fp-next").onclick = () => playNext(1);
+  document.getElementById("fp-prev").onclick = () => playNext(-1);
+  document.getElementById("fp-fav").onclick = () => {
+    const i = state.favs.findIndex(f => f.id === state.current.id);
+    if (i >= 0) { state.favs.splice(i, 1); showToast("Dihapus dari favorit"); }
+    else { state.favs.unshift(state.current); showToast("Disimpan ke favorit"); }
+    localStorage.setItem("lm_favs", JSON.stringify(state.favs));
+    syncPlayerUI();
+    renderFavs();
+  };
+
+  audio.addEventListener("timeupdate", () => {
+    if (!audio.duration) return;
+    document.getElementById("fp-seek").value = (audio.currentTime / audio.duration) * 100;
+    const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+    document.getElementById("fp-cur").textContent = fmt(audio.currentTime);
+    document.getElementById("fp-dur").textContent = fmt(audio.duration);
+  });
+  audio.addEventListener("ended", () => playNext(1));
+  document.getElementById("fp-seek").oninput = e => {
+    if (audio.duration) audio.currentTime = (e.target.value / 100) * audio.duration;
+  };
+
+  document.querySelectorAll(".nav-btn").forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+      document.getElementById(`view-${btn.dataset.tab}`).classList.add("active");
+    };
+  });
+
+  /* Startup */
+  applyI18n();
+  renderLangGrid();
+  renderShelves();
+  renderFavs();
+  syncPlayerUI();
+  fetchWeather();
+  loadLiveViral();
+  setInterval(() => { greetEmojiIdx++; updateGreeting(); }, 4000);
+  setInterval(rotateQuote, 5200);
+})();
+const TELEGRAM_TOKEN = "TEMPEL_TOKEN_BOTFATHER_BARU_KAMU";
+const GEMINI_API_KEY = "TEMPEL_API_KEY_DARI_GOOGLE_AI_STUDIO";
+
+function doPost(e) {
+  const data = JSON.parse(e.postData.contents);
+  if (!data.message || !data.message.text) return;
+
+  const chatId = data.message.chat.id;
+  const userText = data.message.text;
+
+  if (userText === "/start") {
+    kirimPesan(chatId, "Halo bro! Kirimkan potongan kode HTML/JS yang error atau tulis fitur apa yang mau ditambahkan ke Luxurious Music Studio.");
+    return;
+  }
+
+  // Kirim perintah ke AI Gemini
+  const prompt = "Kamu adalah programmer ahli HTML, CSS, dan JavaScript. Tugasmu memperbaiki kode yang rusak atau menambahkan fitur baru sesuai permintaan user dengan kode yang bersih dan siap copy-paste.\n\nPermintaan user:\n" + userText;
+  
+  const jawabanAI = tanyaGemini(prompt);
+  kirimPesan(chatId, jawabanAI);
+}
+
+function tanyaGemini(prompt) {
+  const url = "https://googleapis.com" + GEMINI_API_KEY;
+  const payload = {
+    contents: [{ parts: [{ text: prompt }] }]
+  };
+
+  const options = {
+    method: "post",
+    contentType: "application/json",
+    payload: JSON.stringify(payload)
+  };
+
+  try {
+    const res = UrlFetchApp.fetch(url, options);
+    const json = JSON.parse(res.getContentText());
+    return json.candidates[0].content.parts[0].text;
+  } catch (err) {
+    return "Maaf bro, AI gagal memproses: " + err.message;
+  }
+}
+
+function kirimPesan(chatId, text) {
+  const url = "https://telegram.org" + TELEGRAM_TOKEN + "/sendMessage";
+  const options = {
+    method: "post",
+    contentType: "application/json",
+    payload: JSON.stringify({
+      chat_id: chatId,
+      text: text.substring(0, 4000) // Batas maksimal karakter Telegram
+    })
+  };
+  UrlFetchApp.fetch(url, options);
+}
+
+</script>
+</body>
+</html>
