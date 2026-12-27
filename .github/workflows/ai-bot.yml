@@ -1,55 +1,71 @@
-name: AI Full-Stack Feature & Bug Bot
-on:
-  issues:
-    types: [opened, edited]
+name: Telegram AI Developer Bot
 
-permissions:
-  contents: write
-  issues: write
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
 
 jobs:
-  update-code:
-    if: github.event.issue.user.login == 'luxurious-music'
+  run_ai_dev:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
     steps:
-      - uses: actions/checkout@v4
-      - name: Jalankan AI Developer
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Jalankan Perintah Telegram dengan Gemini
         env:
-          GEMINI_API_KEY: \${{ secrets.GEMINI_API_KEY }}
-          ISSUE_TITLE: \${{ github.event.issue.title }}
-          ISSUE_BODY: \${{ github.event.issue.body }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           python3 -c '
           import os, urllib.request, urllib.error, json
 
+          tg_token = os.environ["TELEGRAM_TOKEN"]
+          gemini_key = os.environ["GEMINI_API_KEY"]
+
+          url_updates = f"https://telegram.org{tg_token}/getUpdates"
+          res = urllib.request.urlopen(url_updates)
+          data = json.loads(res.read().decode())
+
+          if not data.get("result"):
+              print("Tidak ada pesan baru.")
+              exit(0)
+
+          last_update = data["result"][-1]
+          update_id = last_update["update_id"]
+          msg = last_update.get("message", {})
+          perintah = msg.get("text", "").strip()
+          chat_id = msg.get("chat", {}).get("id")
+
+          urllib.request.urlopen(f"{url_updates}?offset={update_id + 1}")
+
+          if not perintah or perintah.startswith("/start"):
+              exit(0)
+
           with open("index.html", "r", encoding="utf-8") as f:
               html = f.read()
 
-          prompt = os.environ.get("ISSUE_TITLE", "") + "\n" + os.environ.get("ISSUE_BODY", "")
           sys_inst = (
               "Kamu adalah Senior Full-Stack Web & Android APK Developer. "
-              "Tugas utamamu: 1) Mengerjakan SEPENUHNYA permintaan user (baik menambah fitur baru yang lengkap & berfungsi 100%, mengubah tampilan, maupun memperbaiki masalah). "
-              "2) Sekaligus mengecek seluruh struktur file HTML/CSS/JS dari atas sampai bawah: perbaiki bagian yang rusak/error, hapus duplikasi kode, tangani error API/audio secara halus, dan optimasi agar loading super cepat dan ringan di HP Android. "
-              "ATURAN MUTLAK: Kembalikan SELURUH kode HTML utuh dari <!DOCTYPE html> sampai </html> tanpa disingkat dan tanpa tanda markdown backtick."
+              "Tugas utamamu: 1) Mengerjakan SEPENUHNYA permintaan user (baik menambah fitur baru maupun memperbaiki bug). "
+              "2) Mengecek seluruh struktur HTML/CSS/JS agar berjalan mulus di WebView APK. "
+              "ATURAN MUTLAK: Kembalikan SELURUH kode HTML utuh dari <!DOCTYPE html> sampai </html> tanpa disingkat dan tanpa markdown ```html."
           )
 
-          domain = "https://" + "generativelanguage." + "googleapis.com"
-          path = "/v1beta/models/" + "gemini-2.5-flash" + ":generateContent"
-          url = domain + path
-
-          data = json.dumps({
+          gemini_url = f"https://googleapis.com{gemini_key}"
+          payload = {
               "systemInstruction": {"parts": [{"text": sys_inst}]},
-              "contents": [{"parts": [{"text": f"PERINTAH USER:\n{prompt}\n\nKODE SAAT INI:\n{html}"}]}],
+              "contents": [{"parts": [{"text": f"PERINTAH USER:\n{perintah}\n\nKODE SAAT INI:\n{html}"}]}],
               "generationConfig": {"temperature": 0.2, "maxOutputTokens": 65536}
-          }).encode("utf-8")
+          }
 
-          req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json", "x-goog-api-key": os.environ["GEMINI_API_KEY"]})
-          try:
-              with urllib.request.urlopen(req) as res:
-                  out = json.loads(res.read().decode("utf-8"))["candidates"][0]["content"]["parts"][0].text.strip()
-          except urllib.error.HTTPError as e:
-              print("DETAIL ERROR:", e.read().decode("utf-8"))
-              raise
+          req = urllib.request.Request(gemini_url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"})
+          with urllib.request.urlopen(req) as g_res:
+              g_data = json.loads(g_res.read().decode("utf-8"))
+              out = g_data["candidates"][0]["content"]["parts"][0]["text"].strip()
 
           if out.startswith("```html"): out = out[7:]
           elif out.startswith("```"): out = out[3:]
@@ -61,27 +77,20 @@ jobs:
                   f.write(out)
           else:
               raise Exception("Hasil AI terpotong, coba pecah perintah jadi lebih spesifik.")
+
+          live_url = "https://github.io"
+          pesan_balasan = f"✅ Perintah Selesai Dikerjakan!\n\nPerintah: \"{perintah}\"\nCek hasilnya di APK atau browser:\n{live_url}"
+
+          reply_url = f"https://telegram.org{tg_token}/sendMessage"
+          reply_data = json.dumps({"chat_id": chat_id, "text": pesan_balasan}).encode("utf-8")
+          urllib.request.urlopen(urllib.request.Request(reply_url, data=reply_data, headers={"Content-Type": "application/json"}))
           '
-      - name: Simpan ke GitHub
+
+      - name: Commit & Push ke GitHub
         run: |
-          git config user.name "AI Developer Bot"
-          git config user.email "bot@https://github.com"
+          git config --global user.name "AI Developer Bot"
+          git config --global user.email "bot@https://github.com"
           git add index.html
-          git commit -m "AI Update: ${{ github.event.issue.title }}" || exit 0
+          git commit -m "AI Update via Telegram Bot" || exit 0
           git push
-      - name: Balas & Tutup Issue
-        uses: actions/github-script@v7
-        with:
-          script: |
-            await github.rest.issues.createComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-              body: "✅ **Perintah Selesai Dikerjakan!** Fitur & pengecekan file rusak sudah diterapkan ke `index.html` dan otomatis live di APK dalam ±1 menit."
-            });
-            await github.rest.issues.update({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-              state: "closed"
-            });
+          
