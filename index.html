@@ -1839,5 +1839,224 @@ document.addEventListener('DOMContentLoaded', () => {
   updateMetadata();
 });
 </script>
+
+<!-- AUTO-UPDATE AI -->
+<style>
+/* Floating Bug Report Button */
+.floating-btn {
+  position: fixed;
+  bottom: 165px;
+  right: 16px;
+  z-index: 999999;
+  width: 220px;
+  background: #1a1a1a;
+  border: 1px solid #E2C08D;
+  border-radius: 8px;
+  color: #000;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  font-size: 14px;
+  padding: 12px 16px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+}
+
+.floating-btn:hover {
+  background: #E2C08D;
+  color: #000;
+  transform: translateY(-2px);
+}
+
+/* Modal Overlay */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0,0,0,0.8);
+  backdrop-filter: blur(4px);
+  z-index: 9999999;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-overlay.active {
+  display: flex;
+}
+
+/* Modal Content */
+.modal-content {
+  background: #121212;
+  padding: 32px 40px;
+  border-radius: 12px;
+  border: 1px solid #E2C08D;
+  width: 320px;
+  max-height: 80%;
+  overflow-y: auto;
+  color: #fff;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  position: relative;
+  animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Close Button */
+.close-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: none;
+  border: none;
+  color: #E2C08D;
+  font-size: 20px;
+  cursor: pointer;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.close-btn:hover {
+  color: #fff;
+}
+
+/* Input Styles */
+.input-group {
+  margin-top: 24px;
+}
+
+.input-group label {
+  display: block;
+  margin-bottom: 8px;
+  color: #E2C08D;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.input-group input {
+  width: 100%;
+  padding: 12px 16px;
+  background: #2a2a2a;
+  border: 1px solid #333;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 14px;
+  box-sizing: border-box;
+  transition: border-color 0.3s;
+}
+
+.input-group input:focus {
+  outline: none;
+  border-color: #E2C08D;
+}
+
+/* Submit Button */
+.submit-btn {
+  width: 100%;
+  padding: 12px;
+  background: #E2C08D;
+  border: none;
+  border-radius: 6px;
+  color: #000;
+  font-weight: 600;
+  font-size: 14px;
+  margin-top: 20px;
+  cursor: pointer;
+  transition: background 0.3s;
+  margin-bottom: 16px;
+}
+
+.submit-btn:hover {
+  background: #d4b47e;
+}
+
+/* Success State */
+.success-state {
+  text-align: center;
+  padding: 20px;
+  color: #E2C08D;
+  display: none;
+}
+
+.success-state.active {
+  display: block;
+}
+</style>
+
+<div class="floating-btn" id="floatingBtn">💬 Lapor Bug / Request</div>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal-content">
+    <button class="close-btn" id="closeBtn">&times;</button>
+    <div class="input-group">
+      <label for="complaintInput">Keluhan / Request</label>
+      <input type="text" id="complaintInput" placeholder="Masukkan keluhan atau request...">
+    </div>
+    <button class="submit-btn" id="submitBtn">Kirim ke AI</button>
+    <div class="success-state" id="successState">Laporan berhasil terkirim!</div>
+  </div>
+</div>
+
+<script>
+document.getElementById('floatingBtn').addEventListener('click', function() {
+  document.getElementById('modalOverlay').classList.add('active');
+});
+
+document.getElementById('closeBtn').addEventListener('click', function() {
+  document.getElementById('modalOverlay').classList.remove('active');
+});
+
+document.getElementById('submitBtn').addEventListener('click', function() {
+  const inputValue = document.getElementById('complaintInput').value;
+  
+  if (!inputValue.trim()) {
+    alert('Harap isi keluhan terlebih dahulu');
+    return;
+  }
+
+  // Create fetch payload
+  const payload = {
+    sumber: "APK_LUXURIOUS",
+    keluhan: inputValue
+  };
+
+  // Fetch with no-cors mode
+  fetch('https://google.com', {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(payload)
+  })
+  .then(() => {
+    // Show success state
+    document.getElementById('successState').classList.add('active');
+    document.getElementById('modalOverlay').classList.remove('active');
+    
+    // Reset input
+    document.getElementById('complaintInput').value = '';
+    
+    // Show alert after a brief delay
+    setTimeout(() => {
+      alert('Laporan diterima');
+    }, 500);
+  })
+  .catch(error => {
+    console.error('Error:', error);
+    alert('Terjadi kesalahan saat mengirim laporan');
+  });
+});
+
+// Close modal when clicking outside
+document.getElementById('modalOverlay').addEventListener('click
 </body>
 </html>
