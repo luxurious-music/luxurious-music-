@@ -20,7 +20,7 @@ jobs:
           ISSUE_BODY: \${{ github.event.issue.body }}
         run: |
           python3 -c '
-          import os, urllib.request, json
+          import os, urllib.request, urllib.error, json
 
           with open("index.html", "r", encoding="utf-8") as f:
               html = f.read()
@@ -28,8 +28,7 @@ jobs:
           prompt = os.environ.get("ISSUE_TITLE", "") + "\n" + os.environ.get("ISSUE_BODY", "")
           sys_inst = "Kamu Senior Web/APK Developer. Edit kode HTML/CSS/JS berikut sesuai permintaan user. Kembalikan SELURUH kode HTML utuh dari <!DOCTYPE html> sampai </html> tanpa disingkat, tanpa markdown backtick, dan otomatis bersihkan bug atau kode duplikat."
 
-          host = "https://" + "generativelanguage." + "googleapis.com"
-          url = host + "/v1beta/models/gemini-2.5-flash:generateContent"
+          url = "https://googleapis.com"
           data = json.dumps({
               "systemInstruction": {"parts": [{"text": sys_inst}]},
               "contents": [{"parts": [{"text": f"PERINTAH:\n{prompt}\n\nKODE:\n{html}"}]}],
@@ -37,8 +36,12 @@ jobs:
           }).encode("utf-8")
 
           req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json", "x-goog-api-key": os.environ["GEMINI_API_KEY"]})
-          with urllib.request.urlopen(req) as res:
-              out = json.loads(res.read().decode("utf-8"))["candidates"][0]["content"]["parts"][0].text.strip()
+          try:
+              with urllib.request.urlopen(req) as res:
+                  out = json.loads(res.read().decode("utf-8"))["candidates"][0]["content"]["parts"][0].text.strip()
+          except urllib.error.HTTPError as e:
+              print("DETAIL ERROR GOOGLE:", e.read().decode("utf-8"))
+              raise
 
           if out.startswith("```html"): out = out[7:]
           elif out.startswith("```"): out = out[3:]
